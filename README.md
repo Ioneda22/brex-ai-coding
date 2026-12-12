@@ -63,7 +63,7 @@ CLAUDE.md           conventions and workflow for the agent
 docs/
   PLAN_TEMPLATE.md  copy to PLAN.md and fill in before coding
 .claude/
-  settings.json     pre-approved commands
+  settings.json     pre-approved commands, sandbox exclusions for Docker
   agents/           reviewer subagent
   skills/new-slice/ step-by-step for a vertical slice
 ```
@@ -75,8 +75,10 @@ docs/
 reach Docker, so no test ever ran. The real cause is in
 `backend/target/surefire-reports/<class>.txt`. "Could not find a valid Docker
 environment" while `docker info` works means something is blocking the Docker
-socket for the JVM (on Windows, the `npipe` the Docker context points at); an
-agent sandbox is the usual culprit, so rerun the command outside it.
+socket for the JVM (on Windows, the `npipe` the Docker context points at). An
+agent sandbox is the usual culprit: `.claude/settings.json` already lists the
+Docker-dependent commands under `sandbox.excludedCommands` so they run outside
+it, and the same key works in `~/.claude/settings.json` for other tools.
 
 **Port already in use** — 8080 (API), 5173 (web) or 55432 (Postgres) is taken by
 another process; stop it, or change the port in `docker-compose.yml` /

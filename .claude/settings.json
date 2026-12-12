@@ -12,5 +12,19 @@
     "deny": [
       "Bash(git push:*)"
     ]
+  },
+  "sandbox": {
+    "excludedCommands": [
+      "make check:*",
+      "make test:*",
+      "make test-back:*",
+      "make dev:*",
+      "make db-up:*",
+      "make db-down:*",
+      "make db-reset:*",
+      "docker compose:*",
+      "mvn test:*",
+      "mvn verify:*"
+    ]
   }
 }

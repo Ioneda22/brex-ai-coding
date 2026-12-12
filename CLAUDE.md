@@ -27,6 +27,8 @@ generic example entity — adapt or delete it, it carries no domain meaning.
 Docker must be running for `make dev` and `make test-back`; the whole backend
 suite failing at once is Docker, not the code — read
 `backend/target/surefire-reports/<class>.txt` and the README's troubleshooting.
+These commands are excluded from the sandbox in `.claude/settings.json`, because
+Testcontainers cannot reach the Docker socket from inside it.
 One test: `mvn test -Dtest=ItemServiceTest#shouldX` in `backend/`,
 `npm run test -- ItemListView` in `frontend/`. Swagger UI:
 http://localhost:8080/swagger-ui.html — `README.md` has the other URLs.
