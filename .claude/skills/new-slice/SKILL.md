@@ -9,22 +9,35 @@ One slice is one feature, vertical: database to screen, tested, in a single
 commit. Use the `Item` feature as the reference implementation at every step —
 copy its structure instead of inventing a new one.
 
-Do the steps in order. Do not start a step before the previous one compiles.
+Do the steps in order; do not start one before the previous compiles.
+
+**Extending an existing feature** (a new field, filter or rule on `Item` or on
+anything already built) runs the same steps, with one difference: changing a
+record DTO, an entity constructor or a service signature breaks every caller at
+once. Fix the callers — controller, existing tests, fixtures — in the same step
+that changes the signature, then run the tests. Keep each existing test's
+scenario intact; add the new argument, never relax the assertion.
 
 ## 1. Migration
 
 Add a new file in `backend/src/main/resources/db/migration/` named
 `V<next>__<snake_case_description>.sql`. Never edit a migration that already
 exists. Pick the next free number. Add indexes for the columns the queries
-filter on. Use `timestamptz` for timestamps and `numeric` for money.
+filter on. Use `timestamptz` for timestamps and `numeric` for money. A new
+`NOT NULL` column on a populated table needs a `DEFAULT`, and an enum column a
+`CHECK` constraint listing its values — keep the two in step with the Java enum.
 
 ## 2. Entity and repository
 
 - Entity in `backend/src/main/java/com/example/app/<feature>/`, mirroring
-  `item/Item.java`: `@Entity`, `@Table`, identity id, `@PrePersist` /
-  `@PreUpdate` for `createdAt` / `updatedAt`, enums as `@Enumerated(STRING)`.
-- Repository extends `JpaRepository<T, Long>`, with derived query methods that
-  take a `Pageable` for every list.
+  `item/Item.java`: `@Entity`, `@Table`, identity id, `@CreationTimestamp` /
+  `@UpdateTimestamp` on `createdAt` / `updatedAt`, enums as
+  `@Enumerated(EnumType.STRING)`. Add the field to the constructor, not only a
+  setter, so nothing can be persisted half-built.
+- Repository extends `JpaRepository<T, Long>`, every list taking a `Pageable`.
+  One optional filter: a derived method (`findByStatus`). Two or more: a single
+  `@Query` with `(:param IS NULL OR e.field = :param)` per filter, so the
+  combinations do not multiply into one method each.
 
 ## 3. Service signatures only
 
@@ -60,22 +73,28 @@ else. Missing resources throw `NotFoundException.of("<Entity>", id)`.
 
 ## 7. Frontend api module
 
-Add the DTO types to `frontend/src/api/types.ts` and one function per endpoint
-in `frontend/src/api/<feature>.ts`, following `api/items.ts` (pass `signal`,
-return `request<T>`). Re-export it from `api/index.ts`. No component ever calls
-`fetch` directly.
+Add the DTO types to `frontend/src/api/types.ts`, mirroring the Java records
+field for field — an enum becomes an `['A', 'B'] as const` array plus its
+`(typeof X)[number]` type, so a screen can loop over the options. Then one
+function per endpoint in `frontend/src/api/<feature>.ts`, following
+`api/items.ts` (pass `signal`, return `request<T>`), re-exported from
+`api/index.ts`. No component ever calls `fetch` directly.
 
 ## 8. Screen and component test
 
 Add the view in `frontend/src/views/` and its route in `router/index.ts`. Handle
 the three states with the shared components: `LoadingState`, `ErrorState`,
-`EmptyState`. Reuse `StatusBadge` and the Tailwind classes already used by
-`ItemListView.vue` so the look stays consistent. Write
+`EmptyState`. Reuse the Tailwind classes already used by `ItemListView.vue` so
+the look stays consistent; `StatusBadge` is typed to one enum, so a second enum
+gets its own small badge component rather than a widened `StatusBadge`. With
+more than one filter on a list, make them combine, reset the page when any of
+them changes, and word the empty state for the filters as a set. Write
 `<View>.spec.ts` covering loaded data, the empty list and a failed request, with
 the api module mocked via `vi.mock`.
 
 ## 9. Close the slice
 
-Run `make check` and fix whatever fails. Then tick the slice's checkbox in
+Run `make check` and fix whatever fails. Hand the diff to the `reviewer`
+subagent and fix the blockers it reports. Then tick the slice's checkbox in
 `PLAN.md`, add a one-line note about any decision or deviation, and commit
 everything in one descriptive commit.

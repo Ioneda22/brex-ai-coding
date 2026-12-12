@@ -68,6 +68,20 @@ docs/
   skills/new-slice/ step-by-step for a vertical slice
 ```
 
+## Troubleshooting
+
+**Every backend test fails at once**, with
+`NoClassDefFoundError: Could not initialize class ...` — Testcontainers could not
+reach Docker, so no test ever ran. The real cause is in
+`backend/target/surefire-reports/<class>.txt`. "Could not find a valid Docker
+environment" while `docker info` works means something is blocking the Docker
+socket for the JVM (on Windows, the `npipe` the Docker context points at); an
+agent sandbox is the usual culprit, so rerun the command outside it.
+
+**Port already in use** — 8080 (API), 5173 (web) or 55432 (Postgres) is taken by
+another process; stop it, or change the port in `docker-compose.yml` /
+`application.yml` and add a matching Vite proxy target.
+
 ## Working on it
 
 Write the problem statement in `docs/PROBLEM.md`, copy `docs/PLAN_TEMPLATE.md`
