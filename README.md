@@ -13,6 +13,23 @@ no domain meaning — adapt or delete it.
 - Node 20+
 - Docker (the database and the backend tests both need the engine running)
 
+## Before a timed session
+
+Cold starts are the thing most likely to cost you minutes at the worst moment.
+Fifteen minutes ahead, run through this:
+
+```bash
+docker info          # Docker engine answering? Rancher Desktop can take minutes to boot
+make warm            # pulls the Postgres image, primes Maven and the Spring context
+make check           # one green run, so nothing is cold and nothing is broken
+make dev             # smoke-test the UI at http://localhost:5173, then Ctrl-C
+```
+
+Testcontainers is configured to reuse its Postgres container between runs
+(`.withReuse(true)` plus `testcontainers.reuse.enable=true` in
+`~/.testcontainers.properties`), so once `make warm` has run, later suites skip
+the container start entirely.
+
 ## Running from scratch
 
 ```bash
@@ -44,11 +61,23 @@ setup.
 | `make run-back` / `make run-front` | one side only |
 | `make db-up` / `make db-down` | start / stop Postgres |
 | `make db-reset` | destroy the database and start a fresh, re-seeded one |
-| `make test-back` / `make test-front` | one test suite |
+| `make quick` | **inner loop** — unit tests only, no Docker (~10s) |
+| `make warm` | prime Docker, the Postgres image and the Spring context |
+| `make test-back` / `make test-front` | one full test suite |
 | `make test` | both suites |
 | `make build` | backend jar + frontend bundle |
-| `make check` | every test and both builds — the gate before anything is done |
+| `make check` | every test and both builds — the gate before the final commit |
 | `make clean` | remove build output |
+
+### Which loop to run
+
+`make quick` runs the Mockito service tests and the Vue tests. It starts no
+Docker, loads no Spring context and packages nothing, so it is the command to
+run after every change. `make check` additionally starts a Postgres container
+for the controller tests and produces both production builds; run it before the
+final commit, not after every edit.
+
+Measured on this machine, warm: `make quick` ~10s, `make check` ~30s.
 
 `make help` lists them too.
 
@@ -70,7 +99,9 @@ docs/
 
 ## Troubleshooting
 
-**Every backend test fails at once**, with
+**Every backend test fails at once**, and `make quick` is green — the split is
+telling you it is Docker, not your code: only the controller tests need a
+container. The message is usually
 `NoClassDefFoundError: Could not initialize class ...` — Testcontainers could not
 reach Docker, so no test ever ran. The real cause is in
 `backend/target/surefire-reports/<class>.txt`. "Could not find a valid Docker

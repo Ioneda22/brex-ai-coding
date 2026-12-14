@@ -92,6 +92,29 @@ class ItemControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void shouldReturnEmptyContentWhenNoItemMatchesStatusFilter() throws Exception {
+        service.create(new ItemCreateRequest("Draft one", null, ItemStatus.DRAFT));
+
+        mockMvc.perform(get("/api/items").param("status", "ARCHIVED"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(0)))
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void shouldFitItemsInASinglePageWhenCountEqualsPageSize() throws Exception {
+        service.create(new ItemCreateRequest("One", null, null));
+        service.create(new ItemCreateRequest("Two", null, null));
+        service.create(new ItemCreateRequest("Three", null, null));
+
+        mockMvc.perform(get("/api/items").param("page", "0").param("size", "3"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(3)))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.size").value(3));
+    }
+
+    @Test
     void shouldReturnItemById() throws Exception {
         Item created = service.create(new ItemCreateRequest("Lookup me", "With description", null));
 

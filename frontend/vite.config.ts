@@ -25,7 +25,10 @@ export default defineConfig({
     },
   },
   test: {
-    environment: 'jsdom',
+    // happy-dom over jsdom: it sets the environment up in ~1s instead of ~17s,
+    // which is most of what `make quick` costs. jsdom stays installed as a
+    // one-word fallback if a component ever needs its fuller DOM.
+    environment: 'happy-dom',
     include: ['src/**/*.spec.ts'],
     restoreMocks: true,
   },

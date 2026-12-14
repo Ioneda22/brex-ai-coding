@@ -15,6 +15,7 @@
   },
   "sandbox": {
     "excludedCommands": [
+      "make warm:*",
       "make check:*",
       "make test:*",
       "make test-back:*",

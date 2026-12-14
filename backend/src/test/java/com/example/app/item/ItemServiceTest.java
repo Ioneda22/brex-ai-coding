@@ -2,43 +2,66 @@ package com.example.app.item;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.example.app.common.NotFoundException;
 import com.example.app.item.dto.ItemCreateRequest;
 import com.example.app.item.dto.ItemUpdateRequest;
-import com.example.app.support.AbstractIntegrationTest;
-import org.junit.jupiter.api.BeforeEach;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Pageable;
 
-class ItemServiceTest extends AbstractIntegrationTest {
+/**
+ * Business rules of {@link ItemService}, with the repository mocked.
+ *
+ * <p>No Spring context and no database, so this suite runs in milliseconds and is the inner loop
+ * (`make quick`). Anything that is persistence rather than a rule — generated ids, the
+ * `@CreationTimestamp` fields, real paging and real filtering — is covered by
+ * {@link ItemControllerTest} against a Postgres container.
+ */
+@ExtendWith(MockitoExtension.class)
+class ItemServiceTest {
 
-    @Autowired
-    private ItemService service;
+    private static final Pageable PAGEABLE = PageRequest.of(0, 10);
 
-    @Autowired
+    @Mock
     private ItemRepository repository;
 
-    @BeforeEach
-    void clearItems() {
-        repository.deleteAll();
+    @InjectMocks
+    private ItemService service;
+
+    /** Make the repository hand back whatever it was asked to persist. */
+    private void saveReturnsItsArgument() {
+        when(repository.save(any(Item.class))).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     @Test
     void shouldCreateItemAsDraftWhenStatusIsOmitted() {
+        saveReturnsItsArgument();
+
         Item created = service.create(new ItemCreateRequest("Invoice run", "Monthly batch", null));
 
-        assertThat(created.getId()).isNotNull();
         assertThat(created.getStatus()).isEqualTo(ItemStatus.DRAFT);
-        assertThat(created.getCreatedAt()).isNotNull();
-        assertThat(created.getUpdatedAt()).isNotNull();
+        assertThat(created.getName()).isEqualTo("Invoice run");
+        assertThat(created.getDescription()).isEqualTo("Monthly batch");
     }
 
     @Test
     void shouldCreateItemWithRequestedStatus() {
+        saveReturnsItsArgument();
+
         Item created = service.create(new ItemCreateRequest("Invoice run", null, ItemStatus.ACTIVE));
 
         assertThat(created.getStatus()).isEqualTo(ItemStatus.ACTIVE);
@@ -46,6 +69,8 @@ class ItemServiceTest extends AbstractIntegrationTest {
 
     @Test
     void shouldTrimNameWhenCreatingItem() {
+        saveReturnsItsArgument();
+
         Item created = service.create(new ItemCreateRequest("  Padded name  ", null, null));
 
         assertThat(created.getName()).isEqualTo("Padded name");
@@ -53,6 +78,8 @@ class ItemServiceTest extends AbstractIntegrationTest {
 
     @Test
     void shouldStoreBlankDescriptionAsNull() {
+        saveReturnsItsArgument();
+
         Item created = service.create(new ItemCreateRequest("Invoice run", "   ", null));
 
         assertThat(created.getDescription()).isNull();
@@ -60,13 +87,16 @@ class ItemServiceTest extends AbstractIntegrationTest {
 
     @Test
     void shouldReturnItemById() {
-        Item created = service.create(new ItemCreateRequest("Invoice run", null, null));
+        when(repository.findById(7L))
+                .thenReturn(Optional.of(new Item("Invoice run", null, ItemStatus.DRAFT)));
 
-        assertThat(service.getById(created.getId()).getName()).isEqualTo("Invoice run");
+        assertThat(service.getById(7L).getName()).isEqualTo("Invoice run");
     }
 
     @Test
     void shouldRejectLookupOfUnknownItem() {
+        when(repository.findById(4242L)).thenReturn(Optional.empty());
+
         assertThatThrownBy(() -> service.getById(4242L))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessageContaining("4242");
@@ -74,12 +104,13 @@ class ItemServiceTest extends AbstractIntegrationTest {
 
     @Test
     void shouldReplaceEveryUpdatableFieldOnUpdate() {
-        Item created = service.create(new ItemCreateRequest("Before", "Old description", null));
+        when(repository.findById(7L))
+                .thenReturn(Optional.of(new Item("Before", "Old description", ItemStatus.DRAFT)));
+        saveReturnsItsArgument();
 
         Item updated = service.update(
-                created.getId(), new ItemUpdateRequest("After", "New description", ItemStatus.ARCHIVED));
+                7L, new ItemUpdateRequest("After", "New description", ItemStatus.ARCHIVED));
 
-        assertThat(updated.getId()).isEqualTo(created.getId());
         assertThat(updated.getName()).isEqualTo("After");
         assertThat(updated.getDescription()).isEqualTo("New description");
         assertThat(updated.getStatus()).isEqualTo(ItemStatus.ARCHIVED);
@@ -87,91 +118,45 @@ class ItemServiceTest extends AbstractIntegrationTest {
 
     @Test
     void shouldRejectUpdateOfUnknownItem() {
+        when(repository.findById(4242L)).thenReturn(Optional.empty());
         ItemUpdateRequest request = new ItemUpdateRequest("Name", null, ItemStatus.ACTIVE);
 
         assertThatThrownBy(() -> service.update(4242L, request)).isInstanceOf(NotFoundException.class);
+        verify(repository, never()).save(any(Item.class));
     }
 
     @Test
     void shouldDeleteExistingItem() {
-        Item created = service.create(new ItemCreateRequest("Disposable", null, null));
+        when(repository.existsById(7L)).thenReturn(true);
 
-        service.delete(created.getId());
+        service.delete(7L);
 
-        assertThat(repository.existsById(created.getId())).isFalse();
+        verify(repository).deleteById(7L);
     }
 
     @Test
     void shouldRejectDeleteOfUnknownItem() {
+        when(repository.existsById(4242L)).thenReturn(false);
+
         assertThatThrownBy(() -> service.delete(4242L)).isInstanceOf(NotFoundException.class);
+        verify(repository, never()).deleteById(anyLong());
     }
 
     @Test
     void shouldListOnlyItemsMatchingStatusFilter() {
-        service.create(new ItemCreateRequest("Draft one", null, ItemStatus.DRAFT));
-        service.create(new ItemCreateRequest("Active one", null, ItemStatus.ACTIVE));
-        service.create(new ItemCreateRequest("Active two", null, ItemStatus.ACTIVE));
+        Page<Item> expected = new PageImpl<>(List.of(new Item("Active one", null, ItemStatus.ACTIVE)));
+        when(repository.findByStatus(ItemStatus.ACTIVE, PAGEABLE)).thenReturn(expected);
 
-        Page<Item> page = service.list(ItemStatus.ACTIVE, PageRequest.of(0, 10));
-
-        assertThat(page.getTotalElements()).isEqualTo(2);
-        assertThat(page.getContent()).extracting(Item::getStatus).containsOnly(ItemStatus.ACTIVE);
+        assertThat(service.list(ItemStatus.ACTIVE, PAGEABLE)).isSameAs(expected);
+        verify(repository, never()).findAll(any(Pageable.class));
     }
 
     @Test
     void shouldListEveryItemWhenStatusFilterIsAbsent() {
-        service.create(new ItemCreateRequest("Draft one", null, ItemStatus.DRAFT));
-        service.create(new ItemCreateRequest("Active one", null, ItemStatus.ACTIVE));
+        Page<Item> expected = new PageImpl<>(List.of(new Item("Draft one", null, ItemStatus.DRAFT)));
+        when(repository.findAll(PAGEABLE)).thenReturn(expected);
 
-        Page<Item> page = service.list(null, PageRequest.of(0, 10));
-
-        assertThat(page.getTotalElements()).isEqualTo(2);
-    }
-
-    @Test
-    void shouldReturnEmptyPageWhenNoItemExists() {
-        Page<Item> page = service.list(null, PageRequest.of(0, 10));
-
-        assertThat(page.getContent()).isEmpty();
-        assertThat(page.getTotalElements()).isZero();
-        assertThat(page.getTotalPages()).isZero();
-    }
-
-    @Test
-    void shouldReturnEmptyPageWhenNoItemMatchesStatusFilter() {
-        service.create(new ItemCreateRequest("Draft one", null, ItemStatus.DRAFT));
-
-        Page<Item> page = service.list(ItemStatus.ARCHIVED, PageRequest.of(0, 10));
-
-        assertThat(page.getContent()).isEmpty();
-        assertThat(page.getTotalElements()).isZero();
-    }
-
-    @Test
-    void shouldFitItemsInASinglePageWhenCountEqualsPageSize() {
-        service.create(new ItemCreateRequest("One", null, null));
-        service.create(new ItemCreateRequest("Two", null, null));
-        service.create(new ItemCreateRequest("Three", null, null));
-
-        Page<Item> page = service.list(null, PageRequest.of(0, 3));
-
-        assertThat(page.getTotalPages()).isEqualTo(1);
-        assertThat(page.getContent()).hasSize(3);
-        assertThat(page.hasNext()).isFalse();
-    }
-
-    @Test
-    void shouldSplitItemsAcrossPagesWhenCountExceedsPageSize() {
-        service.create(new ItemCreateRequest("One", null, null));
-        service.create(new ItemCreateRequest("Two", null, null));
-        service.create(new ItemCreateRequest("Three", null, null));
-
-        Page<Item> firstPage = service.list(null, PageRequest.of(0, 2, Sort.by("name")));
-        Page<Item> secondPage = service.list(null, PageRequest.of(1, 2, Sort.by("name")));
-
-        assertThat(firstPage.getTotalPages()).isEqualTo(2);
-        assertThat(firstPage.getContent()).hasSize(2);
-        assertThat(secondPage.getContent()).hasSize(1);
-        assertThat(firstPage.getContent()).doesNotContainAnyElementsOf(secondPage.getContent());
+        assertThat(service.list(null, PAGEABLE)).isSameAs(expected);
+        verify(repository, never()).findByStatus(any(ItemStatus.class), any(Pageable.class));
     }
 }

@@ -11,20 +11,24 @@ generic example entity — adapt or delete it, it carries no domain meaning.
 - `frontend/` — Vue 3, Vite, TypeScript, Vue Router, Tailwind: `src/api/`
   (HTTP + DTO types), `src/views/`, `src/components/`, `src/router/`.
 - `docker-compose.yml` — Postgres on host port 55432 (db/user/pass: `app`).
-- Tests: JUnit 5 + MockMvc + Testcontainers (extend
-  `support/AbstractIntegrationTest`), Vitest + Vue Test Utils (`*.spec.ts`).
+- Tests: JUnit 5 + Mockito for services (no Spring, no database), MockMvc +
+  Testcontainers for controllers (extend `support/AbstractIntegrationTest`);
+  Vitest + Vue Test Utils on happy-dom (`*.spec.ts`).
 
 ## Commands
 
 | Command | When |
 | --- | --- |
 | `make setup` | once after cloning, installs both dependency sets |
+| `make warm` | once before starting work; pays the Docker and Spring start-up costs up front |
+| `make quick` | **the inner loop** — unit tests only, no Docker, ~10s |
 | `make dev` | database + API + web app together (API :8080, web :5173) |
 | `make db-reset` | start over from a clean database and re-run the seed |
-| `make test-back` / `make test-front` | one suite while iterating |
-| `make check` | tests + both builds; must pass before anything is "done" |
+| `make test-back` / `make test-front` | one full suite when you need the real stack |
+| `make check` | tests + both builds; the gate before the final commit |
 
-Docker must be running for `make dev` and `make test-back`; the whole backend
+`make quick` needs no Docker. Docker must be running for `make dev`,
+`make warm`, `make test-back` and `make check`; the whole backend
 suite failing at once is Docker, not the code — read
 `backend/target/surefire-reports/<class>.txt` and the README's troubleshooting.
 These commands are excluded from the sandbox in `.claude/settings.json`, because
@@ -44,21 +48,32 @@ http://localhost:8080/swagger-ui.html — `README.md` has the other URLs.
   compile (migration, entity, repository, service methods throwing
   `UnsupportedOperationException`), then write the service tests from `PLAN.md`,
   run them to confirm they fail, and only then implement.
-- Run `make check` before saying anything is ready; fix what fails, don't ask.
-- Before committing, hand the diff to the `reviewer` subagent; fix its blockers.
+- Run `make quick` after every change; fix what fails, don't ask. It needs no
+  Docker and takes about ten seconds, so there is never a reason to batch it up.
+- `make check` is the gate before the *final* commit of the session, not a
+  per-slice ritual: it starts Testcontainers and runs both production builds.
 - One commit per slice, with a descriptive message.
+- Hand the diff to the `reviewer` subagent once, before the final commit, over
+  everything the session built; fix its blockers.
 - Finishing a slice: tick its checkbox in `PLAN.md`, note any decision or
   deviation in one line. That file is the progress record — no changelogs.
 
 ## Definition of done
 
-`make check` green, tests covering what was created, loading/error/empty states
-on every screen.
+Per slice: `make quick` green, tests covering what was created, and
+loading/error/empty states on every screen.
+
+Before the final commit: `make check` green and the `reviewer` pass done.
 
 ## Golden rules
 
 **Tests**
 
+- Service tests are plain Mockito unit tests with a mocked repository — no
+  Spring context and no database, so they stay in the inner loop. Controller
+  tests extend `support/AbstractIntegrationTest` and hit a real Postgres.
+  Whatever is persistence rather than a rule — generated ids, timestamps, real
+  paging and filtering — is proven in the controller test, not the service test.
 - Every new endpoint has a happy-path test, a validation-error test and a
   not-found test.
 - Service tests cover the business rules, boundaries included (zero, empty,

@@ -48,15 +48,21 @@ Write every method signature the plan needs, with an empty body or
 
 ## 4. Service tests (must fail)
 
-Write `<Feature>ServiceTest` extending `support.AbstractIntegrationTest`, taking
-the rules from `PLAN.md` — one test per rule, boundaries included (zero, empty,
-exact limit). Names describe behaviour, e.g. `shouldRejectItemWithBlankName`.
-Run `make test-back` and confirm they fail for the right reason.
+Write `<Feature>ServiceTest` as a plain Mockito unit test — `@ExtendWith(
+MockitoExtension.class)`, `@Mock` the repository, `@InjectMocks` the service,
+copying `ItemServiceTest`. No Spring context and no database: this is the inner
+loop and it has to stay fast. Take the rules from `PLAN.md` — one test per rule,
+boundaries included (zero, empty, exact limit). Names describe behaviour, e.g.
+`shouldRejectItemWithBlankName`. Where a rule is really persistence (a generated
+id, a timestamp, paging or filtering actually hitting the database), leave it to
+the controller test in step 6 instead of faking it here.
+
+Run `make quick` and confirm they fail for the right reason.
 
 ## 5. Implement the service
 
-Fill the methods until the tests are green. Business rules live here and nowhere
-else. Missing resources throw `NotFoundException.of("<Entity>", id)`.
+Fill the methods until `make quick` is green. Business rules live here and
+nowhere else. Missing resources throw `NotFoundException.of("<Entity>", id)`.
 
 ## 6. DTOs, controller and endpoint tests
 
@@ -68,8 +74,11 @@ else. Missing resources throw `NotFoundException.of("<Entity>", id)`.
   on create and `204` on delete. One `@Operation(summary = ...)` per endpoint so
   Swagger stays readable. Errors are already turned into `ProblemDetail` by
   `common/GlobalExceptionHandler`.
-- `<Feature>ControllerTest` with `@AutoConfigureMockMvc`: happy path, validation
-  error (400) and not found (404) for each endpoint.
+- `<Feature>ControllerTest` extending `support.AbstractIntegrationTest` with
+  `@AutoConfigureMockMvc`: happy path, validation error (400) and not found
+  (404) for each endpoint, plus the paging and filtering boundaries that the
+  service test left alone. This is the one suite that needs Docker, so run it
+  with `make test-back` rather than on every save.
 
 ## 7. Frontend api module
 
@@ -94,7 +103,15 @@ the api module mocked via `vi.mock`.
 
 ## 9. Close the slice
 
-Run `make check` and fix whatever fails. Hand the diff to the `reviewer`
-subagent and fix the blockers it reports. Then tick the slice's checkbox in
-`PLAN.md`, add a one-line note about any decision or deviation, and commit
-everything in one descriptive commit.
+Run `make quick`, then `make test-back` once for the new controller test, and
+fix whatever fails. Tick the slice's checkbox in `PLAN.md`, add a one-line note
+about any decision or deviation, and commit everything in one descriptive
+commit.
+
+Do not run `make check` or the `reviewer` subagent here — they belong to step 10
+and cost minutes each.
+
+## 10. Close the session (once, after the last slice)
+
+Run `make check` and fix whatever fails. Hand the whole session's diff to the
+`reviewer` subagent and fix the blockers it reports, in a final commit.
