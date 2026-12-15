@@ -101,17 +101,32 @@ them changes, and word the empty state for the filters as a set. Write
 `<View>.spec.ts` covering loaded data, the empty list and a failed request, with
 the api module mocked via `vi.mock`.
 
-## 9. Close the slice
+## 9. See it working
+
+`make dev` is already running, so the API has restarted with the new migration
+and Vite has reloaded the screen. Open it and use it: create the thing, read it
+back, make the error case happen on purpose. Thirty seconds.
+
+This step exists because a green suite and a working feature are different
+claims. Tests prove the rules; only the running app proves the wiring — the
+route reaching the view, the migration reaching the dev database, the JSON field
+names matching the TypeScript. Each of those has passed its tests while being
+wrong.
+
+If the app will not start, that is this slice's bug and it is found now, not at
+the end of the session when three slices are stacked on top of it.
+
+## 10. Close the slice
 
 Run `make quick`, then `make test-back` once for the new controller test, and
 fix whatever fails. Tick the slice's checkbox in `PLAN.md`, add a one-line note
 about any decision or deviation, and commit everything in one descriptive
 commit.
 
-Do not run `make check` or the `reviewer` subagent here — they belong to step 10
+Do not run `make check` or the `reviewer` subagent here — they belong to step 11
 and cost minutes each.
 
-## 10. Close the session (once, after the last slice)
+## 11. Close the session (once, after the last slice)
 
 Run `make check` and fix whatever fails. Hand the whole session's diff to the
 `reviewer` subagent and fix the blockers it reports, in a final commit.

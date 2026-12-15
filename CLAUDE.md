@@ -44,12 +44,21 @@ http://localhost:8080/swagger-ui.html — `README.md` has the other URLs.
   `docs/PLAN_TEMPLATE.md` and fill it in first — the tests come from it.
 - Implement in **vertical slices** — migration, entity, service, endpoint,
   screen and tests of one feature before the next. Follow the `new-slice` skill.
+- `Item` is the reference implementation, and these three files carry every
+  convention the rest repeats: `item/ItemService.java`,
+  `item/ItemServiceTest.java`, `views/ItemListView.vue`. Read those before a new
+  feature rather than browsing the whole package, and reach for the others only
+  when the slice actually needs that shape.
 - For business rules, first create the minimum structure that makes the tests
   compile (migration, entity, repository, service methods throwing
   `UnsupportedOperationException`), then write the service tests from `PLAN.md`,
   run them to confirm they fail, and only then implement.
 - Run `make quick` after every change; fix what fails, don't ask. It needs no
   Docker and takes about ten seconds, so there is never a reason to batch it up.
+- `make dev` runs for the whole session, started before the first slice. DevTools
+  restarts the API and Flyway applies each new migration on that restart, so a
+  slice is live the moment it compiles — there is never a wait to see it work.
+  Do not close a slice without opening its screen.
 - `make check` is the gate before the *final* commit of the session, not a
   per-slice ritual: it starts Testcontainers and runs both production builds.
 - One commit per slice, with a descriptive message.
@@ -60,8 +69,10 @@ http://localhost:8080/swagger-ui.html — `README.md` has the other URLs.
 
 ## Definition of done
 
-Per slice: `make quick` green, tests covering what was created, and
-loading/error/empty states on every screen.
+Per slice: `make quick` green, tests covering what was created,
+loading/error/empty states on every screen, **and the screen seen working in
+the running app**. A green suite is not a working feature — a slice is done
+when you have opened it in the browser and watched it do its job.
 
 Before the final commit: `make check` green and the `reviewer` pass done.
 
