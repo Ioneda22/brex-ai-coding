@@ -23,6 +23,7 @@ docker info          # Docker engine answering? Rancher Desktop can take minutes
 make warm            # pulls the Postgres image, primes Maven and the Spring context
 make check           # one green run, so nothing is cold and nothing is broken
 make dev             # smoke-test the UI at http://localhost:5173, then Ctrl-C
+git tag -f interview-start   # the reviewer diffs the whole session from this tag
 ```
 
 Testcontainers is configured to reuse its Postgres container between runs
@@ -89,6 +90,7 @@ frontend/           Vue 3 + Vite + TypeScript + Tailwind
 docker-compose.yml  PostgreSQL 16
 Makefile            every entry point above
 CLAUDE.md           conventions and workflow for the agent
+.mcp.json           Playwright browser tools, so the agent can open each screen
 docs/
   PLAN_TEMPLATE.md  copy to PLAN.md and fill in before coding
 .claude/

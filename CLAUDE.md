@@ -55,9 +55,11 @@ http://localhost:8080/swagger-ui.html — `README.md` has the other URLs.
   run them to confirm they fail, and only then implement.
 - Run `make quick` after every change; fix what fails, don't ask. It needs no
   Docker and takes about ten seconds, so there is never a reason to batch it up.
-- `make dev` runs for the whole session, started before the first slice. DevTools
-  restarts the API and Flyway applies each new migration on that restart, so a
-  slice is live the moment it compiles — there is never a wait to see it work.
+- `make dev` runs for the whole session, started before the first slice. Each
+  green `make quick` touches a trigger file, DevTools restarts the API on it, and
+  Flyway applies each new migration on that restart, so a slice is live the
+  moment `make quick` passes — there is never a wait to see it work. Code that
+  only compiles, with red tests, does not reach the running app.
   Do not close a slice without opening its screen.
 - `make check` is the gate before the *final* commit of the session, not a
   per-slice ritual: it starts Testcontainers and runs both production builds.

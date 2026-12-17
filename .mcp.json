@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "playwright": {
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "@playwright/mcp@0.0.87",
+        "--browser",
+        "chrome",
+        "--isolated",
+        "--snapshot-mode",
+        "none",
+        "--image-responses",
+        "omit"
+      ]
+    }
+  }
+}

@@ -50,11 +50,18 @@ go next.
 Each slice is one vertical feature: migration → entity → service → endpoint →
 screen → tests. Keep them small enough to commit one at a time.
 
+Every slice ends with something visible in the running app. The **Demo** line is
+the click path that proves it — the same path the agent runs in the browser and
+the user shows live. If a slice has no demo, merge it into one that does.
+
 - [ ] Slice 1: ...
+  - Demo: on `/...`, create ..., see it in the list; submit it blank, see the error
   - notes:
 - [ ] Slice 2: ...
+  - Demo:
   - notes:
 - [ ] Slice 3: ...
+  - Demo:
   - notes:
 
 ## What production would still need

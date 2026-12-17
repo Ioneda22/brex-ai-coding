@@ -49,8 +49,11 @@ dev: db-up ## Start the database, then the API and the web app together
 # The inner loop while building a slice. No Docker, no Spring context, no
 # packaging: service tests are plain Mockito and the Vue tests run on happy-dom,
 # so this stays in the seconds. `make check` is the gate before the final commit.
+# Touching the trigger file afterwards is what makes the running API (make dev)
+# restart and apply new migrations: once, with every class already compiled.
 quick: ## Fast inner loop: unit tests only, no Docker, no packaging
 	cd backend && mvn -o -q test -Dtest='*ServiceTest' -DfailIfNoSpecifiedTests=false
+	touch backend/target/classes/.reloadtrigger
 	cd frontend && npm run test
 
 # Run this before you start working, not while you are working. It pays the

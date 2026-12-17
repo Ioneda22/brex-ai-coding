@@ -27,6 +27,11 @@ filter on. Use `timestamptz` for timestamps and `numeric` for money. A new
 `NOT NULL` column on a populated table needs a `DEFAULT`, and an enum column a
 `CHECK` constraint listing its values — keep the two in step with the Java enum.
 
+Then a second migration, `V<next+1>__seed_<plural>.sql`, inserting three to
+five realistic rows (see `V2__seed_items.sql`). The screen is demoed the moment
+it exists, and a screen that opens on its empty state demos nothing. Cover each
+enum value at least once so filters have something to show.
+
 ## 2. Entity and repository
 
 - Entity in `backend/src/main/java/com/example/app/<feature>/`, mirroring
@@ -104,8 +109,22 @@ the api module mocked via `vi.mock`.
 ## 9. See it working
 
 `make dev` is already running, so the API has restarted with the new migration
-and Vite has reloaded the screen. Open it and use it: create the thing, read it
-back, make the error case happen on purpose. Thirty seconds.
+and Vite has reloaded the screen. Check it in this order, cheapest first:
+
+1. **API.** `curl -s http://localhost:8080/api/<plural>` (exactly that form — it
+   is pre-approved). Confirm the seed rows come back and the JSON field names
+   match `types.ts`. Connection refused means the restart failed: that is this
+   slice's bug, fix it now.
+2. **Screen.** With the `playwright` browser tools: `browser_navigate` to
+   `http://localhost:5173/<route>`, one `browser_snapshot` to get element refs,
+   then run the slice's **Demo** line from `PLAN.md` — create one, see it in
+   the list, submit it invalid and see the error. Take a snapshot only when you
+   need refs or want to confirm a result; never ask for screenshots. A demo
+   path should cost two or three snapshots, not one per click.
+3. **Hand over.** End the step by giving the user the URL and the demo path in
+   three short steps, so they can show it. If the browser tools are not
+   available, do step 1, then stop and hand over — never write "verified" for a
+   screen you did not open.
 
 This step exists because a green suite and a working feature are different
 claims. Tests prove the rules; only the running app proves the wiring — the

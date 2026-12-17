@@ -1,5 +1,6 @@
 {
   "permissions": {
+    "defaultMode": "acceptEdits",
     "allow": [
       "Bash(make:*)",
       "Bash(mvn:*)",
@@ -7,12 +8,18 @@
       "Bash(npm:*)",
       "Bash(npx:*)",
       "Bash(docker compose:*)",
-      "Bash(git:*)"
+      "Bash(git:*)",
+      "Bash(curl -s http://localhost:*)",
+      "Bash(curl -si http://localhost:*)",
+      "mcp__playwright"
     ],
     "deny": [
-      "Bash(git push:*)"
+      "Bash(git push:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(git clean:*)"
     ]
   },
+  "enabledMcpjsonServers": ["playwright"],
   "sandbox": {
     "excludedCommands": [
       "make warm:*",
@@ -25,7 +32,9 @@
       "make db-reset:*",
       "docker compose:*",
       "mvn test:*",
-      "mvn verify:*"
+      "mvn verify:*",
+      "curl -s http://localhost:*",
+      "curl -si http://localhost:*"
     ]
   }
 }
